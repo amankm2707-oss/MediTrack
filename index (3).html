@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediTrace - verify your medicine</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#f4f6f2;--card:#fff;--ink:#14211d;--mute:#5d6b66;--line:#dfe5df;--green:#0e6b57;--ok:#16794c;--okbg:#e3f4ea;--warn:#a65d00;--warnbg:#fff1d9;--bad:#b3261e;--badbg:#fde7e5;--none:#4b5563;--nonebg:#eceef1}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1714;--card:#17221e;--ink:#eaf2ee;--mute:#93a39c;--line:#27362f;--green:#3fc6a5;--ok:#5fdc98;--okbg:#14301f;--warn:#ffb54d;--warnbg:#34260e;--bad:#ff8b82;--badbg:#3a1815;--none:#b6bec8;--nonebg:#222a30}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}
+.logo{font:800 22px 'Bricolage Grotesque',sans-serif;letter-spacing:-.5px;display:flex;align-items:center;gap:8px}
+.logo i{width:26px;height:14px;border-radius:8px;background:linear-gradient(90deg,var(--green) 50%,var(--ink) 50%);display:inline-block;transform:rotate(-30deg)}
+button{font:inherit;cursor:pointer}
+.wallet{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:500}
+.wallet:hover{border-color:var(--green)}
+h1{font:800 clamp(30px,7vw,46px)/1.05 'Bricolage Grotesque',sans-serif;letter-spacing:-1.5px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 24px;max-width:46ch}
+.tabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-bottom:20px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--mute);padding:10px;border-radius:9px;font-weight:700}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
+label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.row{display:flex;gap:10px}.row input{flex:1}
+.go{background:var(--green);color:#fff;border:0;border-radius:12px;padding:12px 20px;font-weight:700}
+.dark .go{color:#06110d}
+@media (prefers-color-scheme:dark){.go{color:#06110d}}
+.go:hover{filter:brightness(1.1)}.go:disabled{opacity:.5}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;font-weight:700}
+.danger{background:var(--bad);color:#fff}
+@media (prefers-color-scheme:dark){.danger{color:#1a0705}}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.hint{font-size:13px;color:var(--mute);margin-top:10px}
+.hint button{border:0;background:none;color:var(--green);font-weight:700;padding:0;text-decoration:underline}
+.verdict{border-radius:18px;padding:22px;margin-bottom:16px;display:none}
+.verdict.show{display:block;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.verdict .big{font:800 34px/1 'Bricolage Grotesque',sans-serif;letter-spacing:-1px;margin:0 0 6px}
+.verdict p{margin:0}
+.v-ok{background:var(--okbg);color:var(--ok)}.v-warn{background:var(--warnbg);color:var(--warn)}.v-bad{background:var(--badbg);color:var(--bad)}.v-none{background:var(--nonebg);color:var(--none)}
+.strip{display:flex;gap:8px;margin:18px 0 6px}
+.cap{flex:1;text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
+.cap b{display:block;height:26px;border-radius:14px;background:var(--line);margin-bottom:6px;transition:background .5s}
+.cap.done b{background:var(--green)}.cap.now b{background:var(--green);box-shadow:0 0 0 4px color-mix(in srgb,var(--green) 25%,transparent)}
+.cap.now{color:var(--ink)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:16px 0 0;font-size:14px}
+dt{color:var(--mute)}dd{margin:0;font-weight:500}
+#qr{margin-top:16px;display:flex;align-items:center;gap:14px;font-size:13px;color:var(--mute)}
+#qr div{background:#fff;padding:8px;border-radius:10px;line-height:0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:500;transition:transform .3s;max-width:90vw;z-index:9}
+.toast.show{transform:translateX(-50%)}
+.mode{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--warnbg);color:var(--warn);margin-bottom:14px}
+.mode.live{background:var(--okbg);color:var(--ok)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo"><i></i>MediTrace</div>
+  <button class="wallet" id="wbtn">Connect wallet</button>
+</header>
+
+<span class="mode" id="mode"></span>
+<div id="wmsg" role="status" style="font-size:15px;font-weight:700;color:var(--bad);margin:0 0 14px"></div>
+<h1>Is this medicine real?</h1>
+<p class="sub">Enter the batch ID from the box, or scan its QR code, and see its full journey from factory to pharmacy.</p>
+
+<div class="tabs" role="tablist">
+  <button class="on" data-t="p1">Verify</button>
+  <button data-t="p2">Manufacturer</button>
+  <button data-t="p3">Regulator</button>
+</div>
+
+<section class="panel on" id="p1">
+  <div class="card">
+    <label for="vid">Batch ID</label>
+    <div class="row"><input id="vid" placeholder="For example S001" autocomplete="off"><button class="go" id="vgo">Verify</button></div>
+    <p class="hint" id="demohint">Try: <button data-d="S001">S001</button> <button data-d="S002">S002</button> <button data-d="S003">S003</button> <button data-d="FAKE9">FAKE9</button></p>
+  </div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+</section>
+
+<section class="panel" id="p2">
+  <div class="card">
+    <h2 style="margin:0 0 4px;font:800 20px 'Bricolage Grotesque'">Register a new batch</h2>
+    <label for="rid">Batch ID</label><input id="rid" placeholder="S004">
+    <label for="rname">Medicine name</label><input id="rname" placeholder="Paracetamol 500mg">
+    <label for="rdays">Valid for (days)</label><input id="rdays" type="number" value="365">
+    <div class="btns"><button class="go" id="rgo">Register batch</button></div>
+  </div>
+  <div class="card">
+    <h2 style="margin:0 0 4px;font:800 20px 'Bricolage Grotesque'">Move a batch forward</h2>
+    <label for="uid">Batch ID</label><input id="uid" placeholder="S004">
+    <div class="btns"><button class="go" id="ugo">Update stage</button></div>
+    <p class="hint">Moves the batch to the next stage: Manufactured, Distributor, Pharmacy, Sold.</p>
+  </div>
+</section>
+
+<section class="panel" id="p3">
+  <div class="card">
+    <h2 style="margin:0 0 4px;font:800 20px 'Bricolage Grotesque'">Recall a batch</h2>
+    <p class="hint" style="margin-top:0">Only the admin wallet can do this. Consumers will see a recall warning right away.</p>
+    <label for="cid">Batch ID</label><input id="cid" placeholder="S004">
+    <div class="btns"><button class="go danger" id="cgo">Recall batch</button></div>
+  </div>
+</section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== PASTE YOUR DEPLOYED SEPOLIA CONTRACT ADDRESS BETWEEN THE QUOTES ===== */
+const CONTRACT_ADDRESS = "0x694320a230abcb4337a100f10176eab5311c2980";
+/* =========================================================================== */
+
+const ABI=[
+ "function registerMedicine(string id,string name,uint256 validDays)",
+ "function updateStage(string id)",
+ "function recallBatch(string id)",
+ "function verifyMedicine(string id) view returns (string)",
+ "function getBatchDetails(string id) view returns (string,uint256,uint256,uint8,bool)"
+];
+const STAGES=["Manufactured","Distributor","Pharmacy","Sold"];
+const DEMO=!CONTRACT_ADDRESS;
+const $=id=>document.getElementById(id);
+let contract=null, signer=null;
+
+/* ---- demo data so the page works before deployment ---- */
+const day=86400, now=()=>Math.floor(Date.now()/1000);
+const demoDB={
+ S001:{name:"Paracetamol 500mg",mfg:now()-30*day,exp:now()+335*day,stage:1,rec:false},
+ S002:{name:"Amoxicillin 250mg",mfg:now()-400*day,exp:now()-35*day,stage:2,rec:false},
+ S003:{name:"Cough Syrup 100ml",mfg:now()-60*day,exp:now()+300*day,stage:0,rec:true}
+};
+
+function wmsg(t){const e=document.getElementById("wmsg");if(e)e.textContent=t}
+window.addEventListener("error",ev=>wmsg("Page error: "+ev.message));
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),3200)}
+function setMode(){const m=$('mode');m.textContent=DEMO?"Demo mode: sample data, no blockchain yet":"Live on Sepolia";m.className="mode"+(DEMO?"":" live");$('demohint').style.display=DEMO?'block':'none'}
+setMode();
+
+/* ---- tabs ---- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tabs button,.panel').forEach(x=>x.classList.remove('on'));
+ b.classList.add('on');$(b.dataset.t).classList.add('on')});
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('vid').value=b.dataset.d;verify()});
+
+/* ---- wallet ---- */
+async function connect(){
+ if(DEMO){toast("Demo mode: add your contract address to go live");return false}
+ wmsg("Connecting...");
+ if(typeof ethers==="undefined"){wmsg("The ethers library did not load. Check your internet and reload.");return false}
+ if(!window.ethereum){wmsg("This page cannot see MetaMask. Open it in Chrome (not Edge), and turn on 'Allow access to file URLs' for MetaMask, then reload.");return false}
+ try{
+  const p=new ethers.BrowserProvider(window.ethereum);
+  await Promise.race([p.send("eth_requestAccounts",[]),new Promise((_,r)=>setTimeout(()=>r(new Error("MetaMask did not answer. Reload the page and try once more.")),15000))]);
+  signer=await p.getSigner();
+  contract=new ethers.Contract(CONTRACT_ADDRESS,ABI,signer);
+  const a=await signer.getAddress();
+  $('wbtn').textContent=a.slice(0,6)+"..."+a.slice(-4);wmsg("");
+  return true;
+ }catch(e){wmsg("Connect failed: "+(e.shortMessage||e.message||e));return false}
+}
+$('wbtn').onclick=connect;
+
+const RPCS=["https://ethereum-sepolia-rpc.publicnode.com"];
+let roc=null;
+async function readContract(){
+ if(contract)return contract;
+ if(roc)return roc;
+ if(typeof ethers==="undefined"){wmsg("The ethers library did not load. Check your internet and reload.");return null}
+ for(const u of RPCS){
+  try{
+   const p=new ethers.JsonRpcProvider(u,11155111,{staticNetwork:ethers.Network.from(11155111)});
+   await Promise.race([p.getBlockNumber(),new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),6000))]);
+   roc=new ethers.Contract(CONTRACT_ADDRESS,ABI,p);return roc;
+  }catch(e){}
+ }
+ wmsg("Could not reach the Sepolia network. Check your internet and try again.");return null;
+}
+
+/* ---- verify ---- */
+const fmt=t=>new Date(Number(t)*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+async function verify(){
+ const id=$('vid').value.trim(); if(!id){toast("Enter a batch ID first");return}
+ const btn=$('vgo');btn.disabled=true;btn.textContent="Checking...";
+ try{
+  let status,d=null;
+  if(DEMO){
+   await new Promise(r=>setTimeout(r,500));
+   const b=demoDB[id];
+   if(!b)status="NOT FOUND";
+   else{d=[b.name,b.mfg,b.exp,b.stage,b.rec];status=b.rec?"RECALLED":(now()>b.exp?"EXPIRED":"GENUINE")}
+  }else{
+   const c=await readContract(); if(!c)return;
+   status=await c.verifyMedicine(id);
+   if(!status.startsWith("NOT FOUND")){const r=await c.getBatchDetails(id);d=[r[0],r[1],r[2],Number(r[3]),r[4]]}
+  }
+  render(id,status,d);
+ }catch(e){toast("Could not reach the blockchain. Check your network and try again.")}
+ finally{btn.disabled=false;btn.textContent="Verify"}
+}
+function render(id,status,d){
+ const k=status.startsWith("GENUINE")?["v-ok","Genuine","This batch is registered and safe to use."]
+  :status.startsWith("EXPIRED")?["v-warn","Expired","This batch is past its expiry date. Do not use it."]
+  :status.startsWith("RECALLED")?["v-bad","Recalled","The regulator has recalled this batch. Do not use it."]
+  :["v-none","Not found","No record of this batch. It may be counterfeit."];
+ let h=`<p class="big">${k[1]}</p><p>${k[2]}</p>`;
+ if(d){
+  h+=`<div class="strip">`+STAGES.map((s,i)=>`<div class="cap ${i<d[3]?'done':i==d[3]?'now':''}"><b></b>${s}</div>`).join("")+`</div>`;
+  h+=`<dl style="color:var(--ink)"><dt>Medicine</dt><dd>${esc(d[0])}</dd><dt>Batch</dt><dd>${esc(id)}</dd><dt>Made</dt><dd>${fmt(d[1])}</dd><dt>Expires</dt><dd>${fmt(d[2])}</dd></dl>`;
+  h+=`<div id="qr" style="color:var(--ink)"><div id="qrbox"></div><span>Scan to verify this batch on any phone.</span></div>`;
+ }
+ const v=$('verdict');v.className="verdict show "+k[0];v.innerHTML=h;
+ if(d&&window.QRCode)new QRCode($('qrbox'),{text:'http://192.168.0.183:8000/index%20(3).html'+"?id="+encodeURIComponent(id),width:96,height:96});
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('vgo').onclick=verify;
+$('vid').addEventListener('keydown',e=>{if(e.key==='Enter')verify()});
+
+/* ---- write actions ---- */
+async function send(label,demoFn,chainFn){
+ if(DEMO){try{demoFn();toast(label+" (demo)")}catch(e){toast(e.message)}return}
+ if(!contract&&!(await connect()))return;
+ try{toast("Confirm in MetaMask...");const tx=await chainFn();toast("Waiting for the network...");await tx.wait();toast(label)}
+ catch(e){toast((e.reason||e.shortMessage||"Transaction failed")+"")}
+}
+$('rgo').onclick=()=>{
+ const id=$('rid').value.trim(),n=$('rname').value.trim(),dd=Number($('rdays').value);
+ if(!id||!n||!dd){toast("Fill in all three fields");return}
+ send("Batch "+id+" registered",()=>{if(demoDB[id])throw new Error("Batch already exists");demoDB[id]={name:n,mfg:now(),exp:now()+dd*day,stage:0,rec:false}},()=>contract.registerMedicine(id,n,dd));
+};
+$('ugo').onclick=()=>{
+ const id=$('uid').value.trim(); if(!id){toast("Enter a batch ID");return}
+ send("Batch "+id+" moved forward",()=>{const b=demoDB[id];if(!b)throw new Error("Batch not found");if(b.rec)throw new Error("Batch is recalled");if(b.stage>=3)throw new Error("Already sold");b.stage++},()=>contract.updateStage(id));
+};
+$('cgo').onclick=()=>{
+ const id=$('cid').value.trim(); if(!id){toast("Enter a batch ID");return}
+ send("Batch "+id+" recalled",()=>{const b=demoDB[id];if(!b)throw new Error("Batch not found");b.rec=true},()=>contract.recallBatch(id));
+};
+
+/* scanned QR opens the page with ?id=... */
+const q=new URLSearchParams(location.search).get('id');
+if(q){$('vid').value=q;verify()}
+</script>
+</body>
+</html>
