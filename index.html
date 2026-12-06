@@ -220,7 +220,23 @@ function render(id,status,d){
   h+=`<div id="qr" style="color:var(--ink)"><div id="qrbox"></div><span>Scan to verify this batch on any phone.</span></div>`;
  }
  const v=$('verdict');v.className="verdict show "+k[0];v.innerHTML=h;
- if(d&&window.QRCode)new QRCode($('qrbox'),{text:location.href.split('?')[0]+'?id='+encodeURIComponent(id),width:96,height:96});
+ if(d&&window.QRCode){
+  new QRCode($('qrbox'),{text:location.href.split('?')[0]+'?id='+encodeURIComponent(id),width:96,height:96});
+
+  const qrCanvas=$('qrbox').querySelector('canvas');
+  if(qrCanvas){
+    const dl=document.createElement('button');
+    dl.textContent='Download QR Code';
+    dl.style.marginTop='10px';
+    dl.onclick=()=>{
+      const a=document.createElement('a');
+      a.href=qrCanvas.toDataURL('image/png');
+      a.download='MediTrack-'+id+'-QR.png';
+      a.click();
+    };
+    $('qr').appendChild(dl);
+  }
+}
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('vgo').onclick=verify;
